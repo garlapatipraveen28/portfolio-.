@@ -22,9 +22,10 @@ A modern, responsive **Full Stack Developer Portfolio** built with **Next.js, Re
 **DevOps:** Docker, GitHub Actions, AWS, Nginx
 
 
-🏗️ Project Structure
- 
+ 🏗️ Project Structure
+```
 portfolio/
+│
 ├── app/
 │   ├── api/
 │   │   └── contact/
@@ -32,14 +33,14 @@ portfolio/
 │   ├── globals.css
 │   ├── layout.js
 │   ├── page.js
+│   ├── not-found.js
 │   ├── robots.js
-│   ├── sitemap.js
-│   └── not-found.js
+│   └── sitemap.js
 │
 ├── components/
 │   ├── AboutSection.jsx
-│   ├── AskMeModal.jsx
 │   ├── AmbientBackground.jsx
+│   ├── AskMeModal.jsx
 │   ├── ContactSection.jsx
 │   ├── EducationSection.jsx
 │   ├── ExperienceSection.jsx
@@ -62,17 +63,19 @@ portfolio/
 │   └── portfolioQA.js
 │
 ├── public/
+│   ├── about_me.mp4
 │   ├── hero-avatar.jpg
 │   ├── hero-avatar-speaking.jpg
-│   ├── about_me.mp4
 │   └── icon.svg
 │
+├── .gitignore
+├── eslint.config.mjs
+├── jsconfig.json
 ├── next.config.mjs
 ├── package.json
-├── postcss.config.mjs
-├── eslint.config.mjs
-└── jsconfig.json
-
+├── package-lock.json
+└── postcss.config.
+```
 
 🔐 Environment Variables
 

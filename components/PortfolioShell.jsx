@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import AmbientBackground from "@/components/AmbientBackground";
 import ScrollProgress from "@/components/ScrollProgress";
 import Navbar from "@/components/Navbar";
@@ -13,9 +13,17 @@ import EducationSection from "@/components/EducationSection";
 import ContactSection from "@/components/ContactSection";
 import Footer from "@/components/Footer";
 import ResumeModal from "@/components/ResumeModal";
+import AskMeModal from "@/components/AskMeModal";
 
 export default function PortfolioShell() {
+  const heroRef = useRef(null);
   const [resumeOpen, setResumeOpen] = useState(false);
+  const [askMeOpen, setAskMeOpen] = useState(false);
+
+  const handleSelectQuestion = (queryText) => {
+    setAskMeOpen(false);
+    heroRef.current?.answerQuestion(queryText);
+  };
 
   return (
     <div className="relative min-h-screen flex flex-col">
@@ -31,7 +39,11 @@ export default function PortfolioShell() {
       <Navbar />
 
       <main id="main-content" className="flex-1">
-        <HeroSection onOpenResume={() => setResumeOpen(true)} />
+        <HeroSection
+          ref={heroRef}
+          onOpenResume={() => setResumeOpen(true)}
+          onOpenAskMe={() => setAskMeOpen(true)}
+        />
         <AboutSection />
         <ExperienceSection />
         <ProjectsSection />
@@ -43,6 +55,11 @@ export default function PortfolioShell() {
       <Footer />
 
       <ResumeModal open={resumeOpen} onClose={() => setResumeOpen(false)} />
+      <AskMeModal
+        open={askMeOpen}
+        onClose={() => setAskMeOpen(false)}
+        onSelectQuestion={handleSelectQuestion}
+      />
     </div>
   );
 }

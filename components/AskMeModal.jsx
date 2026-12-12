@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -9,7 +9,6 @@ import {
   FolderGit2,
   GraduationCap,
   Mail,
-  Send,
   Sparkles,
   User,
   X,
@@ -28,7 +27,6 @@ const TOPIC_QUESTIONS = [
 
 export default function AskMeModal({ open, onClose, onSelectQuestion }) {
   const { profile } = portfolioData;
-  const [question, setQuestion] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -46,14 +44,6 @@ export default function AskMeModal({ open, onClose, onSelectQuestion }) {
 
   const handlePickQuestion = (queryText) => {
     onSelectQuestion(queryText);
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const trimmed = question.trim();
-    if (!trimmed) return;
-    setQuestion("");
-    onSelectQuestion(trimmed);
   };
 
   return (
@@ -137,26 +127,6 @@ export default function AskMeModal({ open, onClose, onSelectQuestion }) {
                 })}
               </div>
             </div>
-
-            {/* Custom Question Input */}
-            <form onSubmit={handleSubmit} className="mt-5 flex items-center gap-2">
-              <input
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Or type your own question..."
-                aria-label="Ask a custom question about Praveen's portfolio"
-                className="flex-1 min-w-0 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:focus:ring-cyan-400"
-              />
-              <motion.button
-                type="submit"
-                whileTap={{ scale: 0.94 }}
-                aria-label="Ask question"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white shadow-sm hover:opacity-95"
-              >
-                <Send className="w-4 h-4" />
-              </motion.button>
-            </form>
           </motion.div>
         </motion.div>
       )}

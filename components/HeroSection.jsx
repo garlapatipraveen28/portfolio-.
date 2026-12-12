@@ -38,9 +38,11 @@ const HeroSection = forwardRef(function HeroSection({ onOpenResume, onOpenAskMe 
   const fallbackTimerRef = useRef(null);
   const speakDelayRef = useRef(null);
   const lipIntervalRef = useRef(null);
+  const aboutVideoRef = useRef(null);
   const voicesRef = useRef([]);
 
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isPlayingVideo, setIsPlayingVideo] = useState(false);
   const [lipOpen, setLipOpen] = useState(0);
   const [activeTopic, setActiveTopic] = useState("");
 
@@ -62,6 +64,12 @@ const HeroSection = forwardRef(function HeroSection({ onOpenResume, onOpenAskMe 
         window.speechSynthesis.cancel();
       }
     }
+    const videoEl = aboutVideoRef.current;
+    if (videoEl) {
+      videoEl.pause();
+      videoEl.currentTime = 0;
+    }
+    setIsPlayingVideo(false);
     setIsSpeaking(false);
     setLipOpen(0);
     setActiveTopic("");
@@ -96,6 +104,24 @@ const HeroSection = forwardRef(function HeroSection({ onOpenResume, onOpenAskMe 
 
         setActiveTopic(result.topic);
         setIsSpeaking(true);
+
+        // If the visitor asks "About Me", play the dedicated about_me.mp4 video
+        if (result.videoUrl) {
+          setIsPlayingVideo(true);
+          const videoEl = aboutVideoRef.current;
+          if (videoEl) {
+            videoEl.currentTime = 0;
+            videoEl.muted = false;
+            const playPromise = videoEl.play();
+            if (playPromise && typeof playPromise.catch === "function") {
+              playPromise.catch(() => {
+                videoEl.muted = true;
+                videoEl.play().catch(() => {});
+              });
+            }
+          }
+          return;
+        }
 
         // Natural human syllable lip-sync cadence (lips only, zero avatar shake)
         const lipPattern = [0.95, 0.35, 0.85, 0.15, 1.0, 0.45, 0.75, 0.0, 0.9, 0.3];
@@ -289,115 +315,128 @@ const HeroSection = forwardRef(function HeroSection({ onOpenResume, onOpenAskMe 
             initial={{ opacity: 0, scale: 0.94, y: 24 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.65, delay: 0.18, ease: easeCurve }}
-            className="lg:col-span-5 relative lg:-mt-4"
+            className="lg:col-span-5 relative lg:-mt-4 flex justify-center lg:justify-end"
           >
-            <div
-              aria-hidden="true"
-              className={`absolute -inset-4 rounded-3xl bg-gradient-to-tr from-indigo-500/25 via-cyan-400/20 to-violet-500/25 blur-2xl transition-opacity duration-500 ${
-                isSpeaking ? "opacity-100" : "opacity-75"
-              }`}
-            />
+            <div className="relative w-full max-w-[320px] sm:max-w-[336px]">
+              <div
+                aria-hidden="true"
+                className={`absolute -inset-3 rounded-3xl bg-gradient-to-tr from-indigo-500/25 via-cyan-400/20 to-violet-500/25 blur-2xl transition-opacity duration-500 ${
+                  isSpeaking ? "opacity-100" : "opacity-75"
+                }`}
+              />
 
-            <div
-              className={`relative rounded-3xl glass-card p-5 sm:p-6 shadow-2xl shadow-indigo-950/10 dark:shadow-black/50 transition-all duration-300 ${
-                isSpeaking ? "ring-2 ring-cyan-400/80 shadow-cyan-500/20" : ""
-              }`}
-            >
-              {/* Circular Portrait Frame (zero shake — only aligned lips animate) */}
-              <div className="flex flex-col items-center">
-                <div
-                  className={`relative rounded-full p-1.5 bg-gradient-to-tr from-indigo-500 via-cyan-400 to-violet-500 transition-shadow duration-300 ${
-                    isSpeaking
-                      ? "shadow-xl shadow-cyan-500/40"
-                      : "shadow-lg shadow-indigo-500/20"
-                  }`}
-                >
-                  <div className="relative w-60 h-60 sm:w-72 sm:h-72 rounded-full overflow-hidden bg-slate-950 ring-4 ring-white/80 dark:ring-slate-900">
-                    <Image
-                      src="/hero-avatar.jpg"
-                      alt={`${profile.name} portrait`}
-                      fill
-                      priority
-                      sizes="(max-width: 640px) 240px, 288px"
-                      className="object-cover object-[50%_18%] select-none"
-                    />
-                    <Image
-                      src="/hero-avatar-speaking.jpg"
-                      alt=""
-                      aria-hidden="true"
-                      fill
-                      priority
-                      sizes="(max-width: 640px) 240px, 288px"
-                      style={{ opacity: isSpeaking ? lipOpen : 0 }}
-                      className="object-cover object-[50%_18%] select-none transition-opacity duration-75"
-                    />
+              <div
+                className={`relative rounded-3xl glass-card p-4 shadow-2xl shadow-indigo-950/10 dark:shadow-black/50 transition-all duration-300 ${
+                  isSpeaking ? "ring-2 ring-cyan-400/80 shadow-cyan-500/20" : ""
+                }`}
+              >
+                {/* Circular Portrait Frame (zero shake — only aligned lips animate) */}
+                <div className="flex flex-col items-center">
+                  <div
+                    className={`relative rounded-full p-1 bg-gradient-to-tr from-indigo-500 via-cyan-400 to-violet-500 transition-shadow duration-300 ${
+                      isSpeaking
+                        ? "shadow-xl shadow-cyan-500/40"
+                        : "shadow-lg shadow-indigo-500/20"
+                    }`}
+                  >
+                    <div className="relative w-48 h-48 sm:w-52 sm:h-52 rounded-full overflow-hidden bg-slate-950 ring-4 ring-white/80 dark:ring-slate-900">
+                      <Image
+                        src="/hero-avatar.jpg"
+                        alt={`${profile.name} portrait`}
+                        fill
+                        priority
+                        sizes="208px"
+                        className="object-cover object-[50%_18%] select-none"
+                      />
+                      <Image
+                        src="/hero-avatar-speaking.jpg"
+                        alt=""
+                        aria-hidden="true"
+                        fill
+                        priority
+                        sizes="208px"
+                        style={{ opacity: isSpeaking && !isPlayingVideo ? lipOpen : 0 }}
+                        className="object-cover object-[50%_18%] select-none transition-opacity duration-75"
+                      />
+                      <video
+                        ref={aboutVideoRef}
+                        src="/about_me.mp4"
+                        playsInline
+                        preload="auto"
+                        onEnded={stopSpeaking}
+                        aria-label="About Praveen Garlapati video"
+                        className={`absolute inset-0 w-full h-full object-cover object-[50%_18%] transition-opacity duration-200 ${
+                          isPlayingVideo ? "opacity-100" : "opacity-0 pointer-events-none"
+                        }`}
+                      />
+                    </div>
                   </div>
+
+                  {/* Live Speaking Equalizer + Stop button cleanly below the circle */}
+                  <AnimatePresence>
+                    {isSpeaking && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        className="mt-3 flex items-center justify-center gap-2 flex-wrap"
+                      >
+                        <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-950/85 backdrop-blur-md border border-cyan-400/50 text-[11px] font-mono text-cyan-300 shadow-lg">
+                          <span className="flex items-end gap-0.5 h-3" aria-hidden="true">
+                            {[0, 0.15, 0.3, 0.1, 0.25].map((delay, i) => (
+                              <motion.span
+                                key={i}
+                                animate={{ height: ["4px", "12px", "5px", "10px", "4px"] }}
+                                transition={{
+                                  duration: 0.65,
+                                  repeat: Infinity,
+                                  delay,
+                                  ease: "easeInOut",
+                                }}
+                                className="w-0.5 rounded-full bg-cyan-400"
+                              />
+                            ))}
+                          </span>
+                          <span>Speaking · {activeTopic}</span>
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={stopSpeaking}
+                          aria-label="Stop speaking"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-900 text-white border border-slate-700 text-[11px] font-mono hover:bg-rose-600 transition-colors"
+                        >
+                          <Square className="w-2.5 h-2.5 fill-current" />
+                          <span>Stop</span>
+                        </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
 
-                {/* Live Speaking Equalizer + Stop button cleanly below the circle */}
-                <AnimatePresence>
-                  {isSpeaking && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      className="mt-3.5 flex items-center justify-center gap-2 flex-wrap"
-                    >
-                      <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-cyan-400/50 text-xs font-mono text-cyan-300 shadow-lg">
-                        <span className="flex items-end gap-0.5 h-3" aria-hidden="true">
-                          {[0, 0.15, 0.3, 0.1, 0.25].map((delay, i) => (
-                            <motion.span
-                              key={i}
-                              animate={{ height: ["4px", "13px", "5px", "11px", "4px"] }}
-                              transition={{
-                                duration: 0.65,
-                                repeat: Infinity,
-                                delay,
-                                ease: "easeInOut",
-                              }}
-                              className="w-0.5 rounded-full bg-cyan-400"
-                            />
-                          ))}
-                        </span>
-                        <span>Speaking · {activeTopic}</span>
-                      </span>
+                {/* Interactive Ask Me press button directly below the image */}
+                <motion.button
+                  type="button"
+                  onClick={onOpenAskMe}
+                  whileHover={{ scale: 1.015, y: -1 }}
+                  whileTap={{ scale: 0.96, y: 1 }}
+                  className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 active:shadow-inner transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>Ask Me</span>
+                  <span className="ml-1 px-2 py-0.5 text-[10px] font-mono rounded-full bg-white/20 text-white/95">
+                    Q&amp;A
+                  </span>
+                </motion.button>
 
-                      <button
-                        type="button"
-                        onClick={stopSpeaking}
-                        aria-label="Stop speaking"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-900 text-white border border-slate-700 text-[11px] font-mono hover:bg-rose-600 transition-colors"
-                      >
-                        <Square className="w-2.5 h-2.5 fill-current" />
-                        <span>Stop</span>
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* Interactive Ask Me press button directly below the image */}
-              <motion.button
-                type="button"
-                onClick={onOpenAskMe}
-                whileHover={{ scale: 1.015, y: -1 }}
-                whileTap={{ scale: 0.96, y: 1 }}
-                className="mt-5 w-full inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 active:shadow-inner transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-              >
-                <MessageSquare className="w-4 h-4" />
-                <span>Ask Me</span>
-                <span className="ml-1 px-2 py-0.5 text-[11px] font-mono rounded-full bg-white/20 text-white/95">
-                  Q&amp;A
-                </span>
-              </motion.button>
-
-              {/* Verified badge footer */}
-              <div className="mt-3 px-1.5 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="w-4 h-4" />
-                  Ready for technical interviews
-                </span>
-                <span className="font-mono">{profile.timezone}</span>
+                {/* Verified badge footer */}
+                <div className="mt-2.5 px-1 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
+                  <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Ready for interviews
+                  </span>
+                  <span className="font-mono">{profile.timezone}</span>
+                </div>
               </div>
             </div>
           </motion.div>

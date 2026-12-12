@@ -23,7 +23,7 @@ A modern, responsive **Full Stack Developer Portfolio** built with **Next.js, Re
 
 
 🏗️ Project Structure
-
+ 
 portfolio/
 ├── app/
 │   ├── api/

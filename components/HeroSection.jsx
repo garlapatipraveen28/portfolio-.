@@ -1,13 +1,142 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { ArrowRight, CheckCircle2, FileText, MapPin, Sparkles, Terminal } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ArrowRight,
+  CheckCircle2,
+  FileText,
+  MapPin,
+  MessageSquare,
+  Send,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { portfolioData } from "@/data/portfolio";
 import { SocialIcon } from "@/components/SkillIcons";
 import { easeCurve } from "@/components/MotionPrimitives";
+import { answerPortfolioQuestion } from "@/lib/portfolioQA";
+
+const QUICK_TOPICS = [
+  { label: "Experience", query: "Tell me about your work experience at GiggleZen" },
+  { label: "Tech Stack", query: "What skills and tech stack do you work with?" },
+  { label: "Projects", query: "Tell me about your projects" },
+  { label: "Education", query: "What is your education and certification?" },
+  { label: "Contact", query: "How can I contact or hire you?" },
+];
 
 export default function HeroSection({ onOpenResume }) {
   const { profile } = portfolioData;
+  const typingTimerRef = useRef(null);
+
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [qaOpen, setQaOpen] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [isAnswering, setIsAnswering] = useState(false);
+  const [activeAnswer, setActiveAnswer] = useState(null);
+  const [displayedText, setDisplayedText] = useState("");
+
+  const stopSpeechAndTyping = () => {
+    if (typingTimerRef.current) {
+      clearInterval(typingTimerRef.current);
+      typingTimerRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsAnswering(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (typingTimerRef.current) clearInterval(typingTimerRef.current);
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const triggerAvatarAnswer = (queryText) => {
+    stopSpeechAndTyping();
+    const result = answerPortfolioQuestion(queryText);
+    setActiveAnswer(result);
+    setDisplayedText("");
+    setIsAnswering(true);
+    setQaOpen(true);
+
+    // Stream text into the answer card
+    const fullText = result.answer;
+    let index = 0;
+    let speechFinished = !voiceEnabled || typeof window === "undefined" || !("speechSynthesis" in window);
+    let typingFinished = false;
+
+    const maybeFinish = () => {
+      if (typingFinished && speechFinished) {
+        setIsAnswering(false);
+      }
+    };
+
+    typingTimerRef.current = setInterval(() => {
+      index += 3;
+      if (index >= fullText.length) {
+        setDisplayedText(fullText);
+        clearInterval(typingTimerRef.current);
+        typingTimerRef.current = null;
+        typingFinished = true;
+        maybeFinish();
+      } else {
+        setDisplayedText(fullText.slice(0, index));
+      }
+    }, 24);
+
+    // Speak the answer aloud via Web Speech API if voice is enabled
+    if (voiceEnabled && typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        const utterance = new SpeechSynthesisUtterance(fullText);
+        utterance.rate = 1.03;
+        utterance.pitch = 1.0;
+        utterance.onend = () => {
+          speechFinished = true;
+          maybeFinish();
+        };
+        utterance.onerror = () => {
+          speechFinished = true;
+          maybeFinish();
+        };
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        speechFinished = true;
+      }
+    }
+  };
+
+  const handleOpenAskMe = () => {
+    if (!qaOpen) {
+      triggerAvatarAnswer("");
+    } else {
+      stopSpeechAndTyping();
+      setQaOpen(false);
+    }
+  };
+
+  const handleAskSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = question.trim();
+    if (!trimmed) return;
+    triggerAvatarAnswer(trimmed);
+    setQuestion("");
+  };
+
+  const toggleVoice = () => {
+    const next = !voiceEnabled;
+    setVoiceEnabled(next);
+    if (!next && typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
 
   return (
     <section
@@ -121,90 +250,194 @@ export default function HeroSection({ onOpenResume }) {
             </motion.div>
           </div>
 
-          {/* Right column: Interactive Glassmorphic Engineering Card */}
+          {/* Right column: Interactive Animated Video Assistant Card */}
           <motion.div
             initial={{ opacity: 0, scale: 0.94, y: 24 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             transition={{ duration: 0.65, delay: 0.18, ease: easeCurve }}
             className="lg:col-span-5 relative"
           >
-            {/* Glow halo behind card */}
+            {/* Dynamic glow halo — intensifies when the video avatar is answering */}
             <div
               aria-hidden="true"
-              className="absolute -inset-4 rounded-3xl bg-gradient-to-tr from-indigo-500/20 via-cyan-400/15 to-violet-500/20 blur-2xl"
+              className={`absolute -inset-4 rounded-3xl bg-gradient-to-tr from-indigo-500/25 via-cyan-400/20 to-violet-500/25 blur-2xl transition-opacity duration-500 ${
+                isAnswering ? "opacity-100 scale-105" : "opacity-75"
+              }`}
             />
 
             <motion.div
-              whileHover={{ y: -4 }}
+              whileHover={{ y: -3 }}
               transition={{ duration: 0.3, ease: easeCurve }}
-              className="relative rounded-3xl glass-card p-6 shadow-2xl shadow-indigo-950/10 dark:shadow-black/50"
+              className={`relative rounded-3xl glass-card p-3 sm:p-4 shadow-2xl shadow-indigo-950/10 dark:shadow-black/50 transition-all duration-300 ${
+                isAnswering ? "ring-2 ring-cyan-400/70 dark:ring-cyan-400/80" : ""
+              }`}
             >
-              {/* Window chrome header */}
-              <div className="flex items-center justify-between pb-4 border-b border-slate-200/70 dark:border-slate-800/80">
-                <div className="flex items-center gap-2">
-                  <span className="h-3 w-3 rounded-full bg-rose-400/90" />
-                  <span className="h-3 w-3 rounded-full bg-amber-400/90" />
-                  <span className="h-3 w-3 rounded-full bg-emerald-400/90" />
-                </div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400">
-                  <Terminal className="w-3.5 h-3.5 text-indigo-500 dark:text-cyan-400" />
-                  engineer.config.js
-                </span>
-              </div>
+              <div className="relative overflow-hidden rounded-2xl border border-slate-200/70 dark:border-slate-800/80 bg-slate-950">
+                <motion.div
+                  animate={
+                    isAnswering
+                      ? { scale: [1, 1.025, 1], y: [0, -2, 0] }
+                      : { scale: 1, y: 0 }
+                  }
+                  transition={
+                    isAnswering
+                      ? { duration: 1.4, repeat: Infinity, ease: "easeInOut" }
+                      : { duration: 0.3 }
+                  }
+                  className="relative w-full aspect-square max-h-[390px]"
+                >
+                  <Image
+                    src="/hero-avatar.jpg"
+                    alt={`${profile.name} portrait`}
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 420px"
+                    className="object-cover object-top"
+                  />
+                </motion.div>
 
-              {/* Code snippet block */}
-              <div className="mt-4 rounded-2xl bg-slate-950/[0.04] dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800/80 p-4 font-mono text-xs sm:text-[13px] leading-6 overflow-x-auto">
-                <p className="text-slate-500 dark:text-slate-500">{"// Recruiter Quick Snapshot"}</p>
-                <p>
-                  <span className="text-indigo-600 dark:text-indigo-400">const</span>{" "}
-                  <span className="text-slate-800 dark:text-slate-100">engineer</span>{" "}
-                  <span className="text-slate-500">=</span> {"{"}
-                </p>
-                <p className="pl-4">
-                  <span className="text-cyan-700 dark:text-cyan-400">frontend</span>:{" "}
-                  <span className="text-emerald-700 dark:text-emerald-400">
-                    &quot;React.js · Redux · Tailwind&quot;
-                  </span>
-                  ,
-                </p>
-                <p className="pl-4">
-                  <span className="text-cyan-700 dark:text-cyan-400">backend</span>:{" "}
-                  <span className="text-emerald-700 dark:text-emerald-400">
-                    &quot;Node.js · Spring Boot · SQL&quot;
-                  </span>
-                  ,
-                </p>
-                <p className="pl-4">
-                  <span className="text-cyan-700 dark:text-cyan-400">shipping</span>:{" "}
-                  <span className="text-amber-600 dark:text-amber-400">true</span>,
-                </p>
-                <p>{"};"}</p>
-              </div>
+                {/* Live Speaking / Answering Badge */}
+                <AnimatePresence>
+                  {isAnswering && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      className="absolute top-3 left-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/75 backdrop-blur-md border border-cyan-400/40 text-xs font-mono text-cyan-300"
+                    >
+                      <span className="flex items-end gap-0.5 h-3" aria-hidden="true">
+                        <span className="w-0.5 h-2 bg-cyan-400 rounded-full animate-pulse" />
+                        <span className="w-0.5 h-3 bg-indigo-400 rounded-full animate-bounce" />
+                        <span className="w-0.5 h-1.5 bg-cyan-400 rounded-full animate-pulse" />
+                      </span>
+                      <span>Answering...</span>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
-              {/* Metrics grid */}
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                {[
-                  { label: "Users Served", val: profile.resumeSummary.experienceYears },
-                  { label: "API Speedup", val: profile.resumeSummary.projectsShipped },
-                  { label: "Endpoint SLA", val: profile.resumeSummary.lighthouseScore },
-                  { label: "Test Coverage", val: profile.resumeSummary.uptime },
-                ].map((item) => (
-                  <div
-                    key={item.label}
-                    className="rounded-xl p-3 bg-white/60 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800/80"
+                {/* Subtle glass voice control */}
+                <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={toggleVoice}
+                    aria-label={voiceEnabled ? "Mute spoken answers" : "Enable spoken answers"}
+                    title={voiceEnabled ? "Voice answers on" : "Voice answers muted"}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950/60 text-white backdrop-blur-md border border-white/15 hover:bg-slate-900/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                   >
-                    <div className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      {item.label}
-                    </div>
-                    <div className="mt-1 font-display text-lg font-bold text-slate-900 dark:text-white">
-                      {item.val}
-                    </div>
-                  </div>
-                ))}
+                    {voiceEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
               </div>
+
+              {/* Interactive Ask Me press button directly below the image */}
+              <motion.button
+                type="button"
+                onClick={handleOpenAskMe}
+                aria-expanded={qaOpen}
+                whileHover={{ scale: 1.015, y: -1 }}
+                whileTap={{ scale: 0.96, y: 1 }}
+                className="mt-3.5 w-full inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-500 to-cyan-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 hover:shadow-indigo-500/40 active:shadow-inner transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>{qaOpen ? "Close Portfolio Assistant" : "Ask Me"}</span>
+                <span className="ml-1 px-2 py-0.5 text-[11px] font-mono rounded-full bg-white/20 text-white/95">
+                  Interactive Q&amp;A
+                </span>
+              </motion.button>
+
+              {/* Inline Video-Synced Portfolio Q&A Panel */}
+              <AnimatePresence>
+                {qaOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                    animate={{ opacity: 1, height: "auto", marginTop: 12 }}
+                    exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                    transition={{ duration: 0.28, ease: easeCurve }}
+                    className="overflow-hidden"
+                  >
+                    <div className="rounded-2xl bg-white/80 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-indigo-600 dark:text-cyan-400">
+                          <Sparkles className="w-3.5 h-3.5" />
+                          {activeAnswer?.topic || "Ask about my portfolio"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            stopSpeechAndTyping();
+                            setQaOpen(false);
+                          }}
+                          aria-label="Close Q&A panel"
+                          className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {/* Animated Video Answer Bubble */}
+                      {activeAnswer && (
+                        <div className="rounded-xl bg-slate-900/[0.04] dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 p-3">
+                          <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                            {displayedText}
+                            {isAnswering && (
+                              <span className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-cyan-400 animate-pulse" />
+                            )}
+                          </p>
+                          {activeAnswer.highlights?.length > 0 && (
+                            <div className="mt-2.5 flex flex-wrap gap-1.5">
+                              {activeAnswer.highlights.map((chip) => (
+                                <span
+                                  key={chip}
+                                  className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-indigo-500/10 text-indigo-700 dark:bg-cyan-500/10 dark:text-cyan-300 border border-indigo-500/20 dark:border-cyan-400/20"
+                                >
+                                  {chip}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Quick Portfolio Topic Pills */}
+                      <div className="flex flex-wrap gap-1.5">
+                        {QUICK_TOPICS.map((item) => (
+                          <button
+                            key={item.label}
+                            type="button"
+                            onClick={() => triggerAvatarAnswer(item.query)}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 hover:border-indigo-500 dark:hover:border-cyan-400 transition-colors"
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Custom Question Input */}
+                      <form onSubmit={handleAskSubmit} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={question}
+                          onChange={(e) => setQuestion(e.target.value)}
+                          placeholder="Ask about skills, projects, GiggleZen..."
+                          aria-label="Ask a question about Praveen's portfolio"
+                          className="flex-1 min-w-0 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:focus:ring-cyan-400"
+                        />
+                        <motion.button
+                          type="submit"
+                          whileTap={{ scale: 0.94 }}
+                          aria-label="Ask question"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white shadow-sm hover:opacity-95"
+                        >
+                          <Send className="w-4 h-4" />
+                        </motion.button>
+                      </form>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               {/* Verified badge footer */}
-              <div className="mt-5 flex items-center justify-between pt-4 border-t border-slate-200/70 dark:border-slate-800/80 text-xs text-slate-600 dark:text-slate-400">
+              <div className="mt-3 px-1.5 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span className="inline-flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="w-4 h-4" />
                   Ready for technical interviews
